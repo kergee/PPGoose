@@ -1,6 +1,7 @@
 import { useStore } from "../store/useStore";
 import { useState } from "react";
 import { compressionCsv } from "../lib/csv";
+import { needsCompression, settingsChanged } from "../lib/compressionQueue";
 import { tauriApi } from "../lib/tauri";
 
 function formatSize(bytes: number): string {
@@ -19,8 +20,10 @@ export function StatsBar() {
   const clearDone = useStore((s) => s.clearDone);
   const startCompression = useStore((s) => s.startCompression);
 
+  const options = useStore((s) => s.options);
+  const reruns = files.filter((f) => settingsChanged(f, options));
   const done = files.filter((f) => f.status === "done");
-  const pending = files.filter((f) => f.status === "pending" || f.status === "error");
+  const pending = files.filter((f) => needsCompression(f, options));
   const total = files.length;
 
   const totalOriginal = done.reduce((a, f) => a + (f.originalSize ?? 0), 0);
@@ -63,9 +66,10 @@ export function StatsBar() {
         {pending.length > 0 && !isCompressing && !isRestoring && (
           <button
             onClick={startCompression}
+            title={reruns.length > 0 ? "按当前设置重新处理；覆盖过原图的文件会先校验并恢复原图备份" : undefined}
             className="px-4 py-1.5 rounded-lg bg-goose-600 hover:bg-goose-500 text-white text-sm font-medium transition-colors"
           >
-            开始压缩 {pending.length > 0 && `(${pending.length})`}
+            {reruns.length > 0 ? "按新设置压缩" : "开始压缩"} ({pending.length})
           </button>
         )}
         {isCompressing && (

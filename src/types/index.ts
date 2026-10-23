@@ -20,6 +20,8 @@ export interface FileItem {
   keptOriginal?: boolean;
   elapsedMs?: number;
   optionsUsed?: CompressOptions;
+  /** Previous overwrite must be restored before a new encoding attempt. */
+  retrySourceRecordId?: string;
 }
 
 export type ConvertTarget = "png" | "jpeg" | "avif";
@@ -33,6 +35,8 @@ export interface CompressOptions {
   suffix?: string;
   /** If set, WebP files are converted to this format instead of compressed */
   convertWebpTo?: ConvertTarget | null;
+  convertApngToGif?: boolean;
+  gifStrategy?: "detail" | "balanced" | "compact";
   /** 极致模式: perceptual-quality search (slower, usually smaller). Only applies when quality is 0 (auto) */
   smartQuality?: boolean;
   /** PNG: balanced palette / high-detail palette / lossless pixels. */

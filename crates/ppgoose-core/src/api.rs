@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 pub struct EncodingOptions {
     pub quality: u8,
     pub convert_webp_to: Option<ConvertTarget>,
+    pub convert_apng_to_gif: bool,
+    pub gif_strategy: crate::gif::GifStrategy,
     pub smart_quality: bool,
     pub png_strategy: PngStrategy,
     pub jpeg_strategy: JpegStrategy,
@@ -23,6 +25,8 @@ impl Default for EncodingOptions {
         Self {
             quality: options.quality,
             convert_webp_to: options.convert_webp_to,
+            convert_apng_to_gif: options.convert_apng_to_gif,
+            gif_strategy: options.gif_strategy,
             smart_quality: options.smart_quality,
             png_strategy: options.png_strategy,
             jpeg_strategy: options.jpeg_strategy,
@@ -54,6 +58,8 @@ pub fn compress_bytes(data: &[u8], options: &EncodingOptions) -> Result<EncodedI
     let options = CompressOptions {
         quality: options.quality,
         convert_webp_to: options.convert_webp_to.clone(),
+        convert_apng_to_gif: options.convert_apng_to_gif,
+        gif_strategy: options.gif_strategy,
         smart_quality: options.smart_quality,
         png_strategy: options.png_strategy,
         jpeg_strategy: options.jpeg_strategy,

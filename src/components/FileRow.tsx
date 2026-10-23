@@ -1,5 +1,6 @@
 import { FileItem } from "../types";
 import { useState } from "react";
+import { settingsChanged } from "../lib/compressionQueue";
 import { Compare } from "./Compare";
 import { useStore } from "../store/useStore";
 
@@ -35,6 +36,8 @@ export function FileRow({ file }: Props) {
   const [restoreError, setRestoreError] = useState("");
   const [restoring, setRestoring] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const options = useStore((s) => s.options);
+  const changed = settingsChanged(file, options);
   const savings = file.compressedSize
     ? savingsPct(file.originalSize, file.compressedSize)
     : "";
@@ -52,7 +55,8 @@ export function FileRow({ file }: Props) {
       <div className="flex-1 min-w-0" title={file.outputPath || file.path}>
         <p className="text-sm text-neutral-200 truncate">{file.name}</p>
         {file.status === "done" && <p className={`text-[10px] truncate ${file.warning ? "text-amber-400" : "text-neutral-500"}`} title={file.warning}>
-          {[file.keptOriginal ? "保留原字节" : undefined,
+          {[changed ? "设置已变更，可重新压缩" : undefined,
+            file.keptOriginal ? "保留原字节" : undefined,
             file.resized ? `尺寸 ${file.width} × ${file.height}` : undefined,
             file.targetSize ? `已达目标 ≤ ${file.targetSize / 1024} KB` : undefined,
             file.warning].filter(Boolean).join(" · ")}

@@ -14,7 +14,7 @@ use walkdir::WalkDir;
 
 /// Extensions accepted as input. AVIF is encode-only (no portable decoder),
 /// so it is a conversion target but not an input format.
-const SUPPORTED_EXTS: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
+const SUPPORTED_EXTS: [&str; 6] = ["apng", "png", "jpg", "jpeg", "gif", "webp"];
 
 // ── Types ──────────────────────────────────────────────────────────────────
 

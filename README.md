@@ -1,139 +1,139 @@
-# PPGoose 🪿
+<p align="center">
+  <img src="src/assets/goose.svg" width="112" alt="PPGoose 白鹅图标" />
+</p>
+<h1 align="center">PPGoose</h1>
+<p align="center">免费开源 · 纯本地处理 · 跨平台图片压缩</p>
 
-> 免费开源的跨平台本地图片压缩工具
+**当前源码版本：0.2.1。** 支持 PNG/APNG、JPEG、GIF 和静态 WebP，提供压缩、格式转换、目标大小与备份恢复。实际收益取决于图片内容；已足够小的同格式文件可能保留原字节。
 
+[版本更新](docs/更新记录-0.2.1.txt) · [CMS 独立核心](docs/CMS-独立压缩核心.txt) · [正式发布](https://github.com/kergee/PPGoose/releases) · [Actions 构建](https://github.com/kergee/PPGoose/actions/workflows/core.yml)
 
-PPGoose 整合开源图片编码器，按格式与所选策略比较压缩候选，提供自动质量、目标大小和手动参数。压缩收益取决于图片内容。
+## 下载与运行
 
----
+- 正式安装包在 **Releases**；请核对版本号，历史版本不包含后续源码功能。
+- 当前源码的验证版在 **Actions → 成功的运行 → Artifacts**。Windows 下载 `ppgoose-windows-desktop`，解压运行 `ppgoose.exe`；其他三个产物是独立压缩 CLI。
+- Actions 构建成功不等于已经发布 Release。版本标签触发安装包工作流，先生成发布草稿。
+- 更新前完全退出旧程序。PPGoose 使用单实例，旧进程仍运行时，打开新 EXE 可能仍显示旧界面。0.2.1 的界面和文件筛选器均支持 APNG。
 
-本次 0.2.0 功能与验证范围见 [更新记录](docs/更新记录-0.2.0.txt)。
+## 功能
 
-## 功能特性
+| 功能 | 说明 |
+|---|---|
+| PNG / APNG | PNG 细节、均衡、像素无损策略；APNG 默认无损优化，保护动画与 16 位 PNG |
+| APNG → GIF | 识别 `.apng` 和动画 `.png`，输出独立 GIF，原文件保留；静态 PNG 不受开关影响 |
+| GIF 策略 | 细节、均衡、体积优先；比较适用的无损差帧与 gifski 候选，保护帧数、延时和循环 |
+| JPEG 策略 | 均衡、细节、紧凑；渐进式编码，灰度保持单通道，修正 EXIF 方向 |
+| 静态 WebP | 无损来源保持无损 RGBA；支持转换为 PNG、JPEG 或 AVIF |
+| 智能质量 | JPEG/WebP 自动质量时，可用 DSSIM 指标搜索质量；不能保证每张图片都肉眼无差别 |
+| 目标大小 | KB 上限、质量下限、最长边与可选缩尺寸；搜索未达目标则报错，不写超限输出 |
+| 批量导入 | 拖放、文件选择、文件夹递归、Windows 右键添加；错误和重复文件显示提示 |
+| 换策略重压 | 保留上次结果，切换设置后直接“按新设置压缩”，无需清空队列 |
+| 输出保护 | 覆盖自动备份、另存同名编号、临时文件同步后原子提交 |
+| 对比与恢复 | 左右滑块、尺寸显示、原图 100%；动画预览比较首帧，覆盖备份重启后可恢复 |
+| CSV 报告 | BOM UTF-8，包含每次任务的实际参数、耗时、输出路径和错误 |
+| CMS 复用 | 无 Tauri 依赖的 Rust 核心与 JSON CLI，和桌面端共用编码实现 |
 
-| 特性 | 说明 |
-|------|------|
-| **格式支持** | 压缩 PNG · JPG · GIF · WebP，可输出 **AVIF**（AVIF 暂不支持作为输入） |
-| **自动选参** | 分析图片色彩复杂度，自动在无损/有损之间选择最优策略 |
-| **PNG 策略** | 细节优先（默认）· 均衡压缩 · 像素无损；保护 APNG 与 16-bit PNG |
-| **JPEG 策略** | 均衡（保留默认）· 细节优先 · 紧凑压缩（自动 67 / 4:4:4 / 上游表 3） |
-| **CMS 独立核心** | 无 Tauri 依赖的 Rust 库与 JSON CLI；桌面端共用同一实现 |
-| **GIF 差帧优化** | 对适合的动画生成像素无损变化区域候选，与 gifski 择优；校验时长和循环 |
-| **极致模式** | 按感知质量（DSSIM）二分搜索最低可用编码质量，JPEG/WebP 自动质量时可选，收益取决于图片 |
-| **色彩保真** | 自动修正 EXIF 方向；PNG/JPEG/静态 WebP 保留 ICC，PNG 缩放保留色彩标签（显示效果仍取决于查看器色彩管理） |
-| **批量 + 子文件夹** | 拖入文件夹后递归扫描所有支持格式 |
-| **并行压缩** | Rust 多线程，充分利用多核 |
-| **输出方式** | 覆盖原文件 / 保存到 `compressed/` 子文件夹 / 自定义目录 |
-| **写入保护** | 临时文件同步后原子提交；另存同名自动编号，失败不留下半成品 |
-| **备份恢复** | 覆盖前自动保存原图与 SHA-256 记录；文件行或“备份与恢复”入口可恢复，重启后仍有效 |
-| **图片对比** | 左右滑块、原图 100% 和尺寸显示；透明棋盘格，动图比较首帧 |
-| **目标大小** | 设置 KB 上限、最低编码质量、最长边；可选允许自动缩小，未达目标报错并保留原图 |
-| **文件名后缀** | 可选添加后缀（如 `_min`），避免覆盖原文件 |
-| **WebP 格式转换** | WebP 真正编码为 PNG / JPEG / AVIF；PNG 保留解码像素，JPEG 透明区域使用白底 |
-| **压缩统计** | 实时显示总节省空间与压缩率 |
-| **纯本地** | 全部在本机完成，不上传任何文件 |
-| **跨平台** | macOS · Windows · Linux |
+AVIF 当前仅输出，不支持输入；动画 WebP 暂不支持，避免丢失动画帧。
 
-## 压缩引擎
+## 常用操作
 
-| 格式 | 引擎 | 策略 |
-|------|------|------|
-| PNG | `oxipng` + `imagequant` | 细节优先借鉴高质量量化上限，保留最低质量保护；均衡或像素无损可选，多候选择小 |
-| JPG | `mozjpeg` | 渐进式 + Huffman 优化，自动修正 EXIF 方向，灰度图保持单通道；细节/研究策略全档 4:4:4 与上游表 3 |
-| WebP | `libwebp` | 无损源保留完整 RGBA 与 ICC，有损源按 quality 重编码；可转换为 PNG / JPEG / AVIF；动画 WebP 暂不支持 |
-| GIF | Rust 差帧编码 + `gifski` | 共享/局部调色板与变化矩形候选，和 gifski 择优；校验循环次数与帧延迟 |
-| AVIF | `ravif` | 纯 Rust AV1 编码（仅输出），支持透明，实际体积和速度取决于图片 |
+### 图片压缩
 
-## 界面截图
+1. 拖入图片或文件夹，也可点击“选择文件”。
+2. 打开设置，选择质量、相应格式策略和输出位置。
+3. 点击“开始压缩”；完成后可对比、导出 CSV，覆盖任务可恢复原图。
 
-*深色主题 · 拖入即用 · 实时进度*
+默认输出方式为覆盖，覆盖前自动备份。希望比较多种策略时，可选 `compressed/` 子文件夹或自定义目录。
 
-```
-┌─────────────────────────────────────────────────────┐
-│  🪿 PPGoose  v0.2.0                             ⚙  │
-├─────────────────────────────────────────────────────┤
-│         ┌────────────────────────────────┐          │
-│         │   将图片或文件夹拖到这里         │          │
-│         │      或点击选择文件             │          │
-│         └────────────────────────────────┘          │
-├─────────────────────────────────────────────────────┤
-│ 文件名           原始     →  压缩后   节省   状态    │
-│ photo.jpg       2.3 MB  →  890 KB   61%   ✓       │
-│ banner.png      540 KB  →  210 KB   61%   ✓       │
-│ logo.webp        89 KB  →   34 KB   62%   ⟳       │
-├─────────────────────────────────────────────────────┤
-│ 文件数 3 · 已完成 2 · 节省 1.74 MB · 压缩率 61.2%  │
-│                                [清除已完成] [全部清除]│
-└─────────────────────────────────────────────────────┘
-```
+### APNG 转 GIF 与 GIF 压缩
 
-## 使用与数据保存
+开启 **APNG 动画转 GIF 并压缩**，再选择独立的 **GIF / APNG 转 GIF 压缩策略**：
 
-详细操作见 [0.2.0 使用说明](docs/使用说明-0.2.0.txt)。顶部“设置”可设定输出方式与目标大小；完成后，文件行提供“对比”和覆盖时的“恢复”。顶部“备份与恢复”可以查看以前的覆盖记录。
+| 策略 | 自动质量 | 取向 |
+|---|---:|---|
+| 细节优先 | 90 | 较高编码质量，输出可能更大 |
+| 均衡 | 80 | 默认折中 |
+| 体积优先 | 60 | 允许更多画质损失，争取更小体积 |
 
-Windows 数据目录为 `%APPDATA%\com.ppgoose.app`，以“备份与恢复”中显示的实际路径为准。`history.json` 保存恢复记录，`backups/` 保存覆盖前原图，`previews/` 保存对比缓存。恢复后备份继续保留。另存文件默认不备份；旧版已覆盖的文件没有自动补建备份。压缩设置和队列当前只保存在本次会话内。
+手动质量非 0 时优先使用手动值；目标大小模式会继续搜索。PNG/JPEG 的策略和静态 WebP 的转换选项不影响 GIF。
 
-目标大小采用 1 KB = 1024 B，仅返回不超过上限的成功结果；不能保证任何目标都能达到。默认保持尺寸，只有勾选允许缩小或填写最长边才会调整尺寸。像素无损 PNG 和 APNG 不缩小；动画 WebP 仍跳过。WebP 转 PNG 在不缩小时保留解码像素，因此部分很小的目标可能无法实现。
+**为什么不同策略有时大小一样？** 同格式、未缩尺寸的候选若没有更小，程序保留原文件；不同参数也可能得到同一候选。体积并不是画质相同的证据。
 
-队列栏提供“导出 CSV”，包含当次实际策略、耗时和错误；设置中的 Windows 右键入口将图片/文件夹送入单实例队列。入口仅添加文件，由你手动开始压缩。Windows 11 可在“显示更多选项”中查找。
+GIF 每帧最多 256 色，只支持二值透明度。APNG 半透明按 alpha 128 阈值转换；累计时间轴取整至 10 ms，每帧至少 10 ms。转换可能增大体积，超快动画也可能变慢。超出 GIF 尺寸、单帧延时或循环次数范围时会失败。关闭转换开关时，APNG 保持无损优化。
 
-## 开发环境
+### 切换设置后重新压缩
 
-独立核心位于 `crates/ppgoose-core`，CMS 可直接调用 `compress_bytes`，或通过 `crates/ppgoose-cli` 的 UTF-8 JSON 协议调用。构建核心无需桌面框架和前端依赖；调用约定与示例见 [CMS 接入说明](docs/CMS-独立压缩核心.txt)。携带 ICC 的源暂拒绝转 AVIF，避免静默丢失色彩解释；JPEG 紧凑压缩不代表同等画质或体积保证。
+修改策略、质量、目标大小或输出设置后，完成行会提示“设置已变更，可重新压缩”，按钮变为 **按新设置压缩**。旧结果和 CSV 的实际配置保留到开始新任务；切回上次配置则不重复入队。
+
+重压使用原输入路径。曾覆盖原图的任务先校验备份与当前输出，再恢复原图后重新编码，避免对上次的有损结果反复编码。校验失败仅跳过对应文件；恢复后编码失败时，输入处保留已恢复的原图，可再次重试。
+
+### Windows 右键入口
+
+在设置中开启 Windows 右键入口，右击图片或文件夹选择“添加到 PPGoose”。Windows 11 可能位于“显示更多选项”。入口只加入队列，不自动压缩；旧入口若尚未关联 `.apng`，关闭后重新开启即可。移动 EXE 后重新开启入口，删除便携版前先关闭。
+
+## 压缩实现与边界
+
+| 格式 | 引擎与主要处理 |
+|---|---|
+| PNG | imagequant 调色板量化 + oxipng 无损优化，多候选择小；APNG 和 16 位 PNG 常规压缩走无损路径 |
+| JPEG | mozjpeg；细节/紧凑策略使用 4:4:4 和上游量化表 3，ICC 配置随输出保留 |
+| GIF | 适用时生成共享/局部调色板变化矩形候选，与 gifski 比较；候选仅延时改变时可无再量化重封装，增减帧则拒绝 |
+| WebP | libwebp；无损来源保持精确 RGBA，静态 WebP 保留 ICC |
+| AVIF | ravif，仅作为输出；当前路径无法保留/转换 ICC，因此拒绝携带 ICC 的来源 |
+
+1 KB 按 1024 字节计算。默认保持尺寸，只有显式最长边或允许自动缩小才调整；无损 PNG 和未转换的 APNG 不缩小。WebP 转 PNG 不缩尺寸时保留解码像素，JPEG 使用白底合成透明区域。
+
+Windows 数据目录通常为 `%APPDATA%\com.ppgoose.app`，以“备份与恢复”中显示的路径为准。`history.json` 保存恢复记录，`backups/` 保存覆盖前原图，`previews/` 保存对比缓存。恢复后备份继续保留。压缩设置和队列当前只保存在本次会话中。
+
+## 独立核心 / CMS
+
+- `crates/ppgoose-core`：Rust `compress_bytes` 内存接口，无文件写入；文件接口支持持久备份与恢复。
+- `crates/ppgoose-cli`：一次进程处理一个 UTF-8 JSON 请求，适合 Python、Java、PHP 和 .NET 子进程调用。
+- [CMS 接入说明](docs/CMS-独立压缩核心.txt) 和 [Python 示例](examples/cms_compress.py) 提供参数、协议及错误处理约定。
+
+## 开发与验证
+
+桌面端要求 Rust 1.90+、Node.js 22 和 C 编译器；独立核心要求 Rust 1.89+。Windows 使用 Visual C++ Build Tools；macOS 需要 Xcode Command Line Tools；Linux 构建依赖见 [Release 工作流](.github/workflows/release.yml)。
 
 ```powershell
-cargo test --manifest-path crates/Cargo.toml --locked
-cargo build --manifest-path crates/Cargo.toml --release -p ppgoose-cli --locked
-```
-
-默认独立可执行文件在 `crates/target/release/`。
-
-**前置要求：**
-- [Rust](https://rustup.rs/) 1.90+（独立压缩核心仍为 1.89+）
-- Node.js 18+
-- macOS：Xcode Command Line Tools（`xcode-select --install`）
-- Windows：[Visual C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
-- Linux：`sudo apt install libwebkit2gtk-4.1-dev libssl-dev`
-
-**运行开发模式：**
-
-```bash
-git clone <repo>
-cd ppgoose
-npm install
+git clone https://github.com/kergee/PPGoose.git
+cd PPGoose
+npm ci
 npm run tauri dev
 ```
 
-**构建发行版：**
-
-```bash
+```powershell
+npm run build
+npm run test:csv
+npm run test:recompression
+npm run test:import
+cargo test --manifest-path crates/Cargo.toml --locked
+cargo test --manifest-path src-tauri/Cargo.toml --locked
 npm run tauri build
-# 产物在 src-tauri/target/release/bundle/
 ```
 
-## 技术栈
+独立 CLI 构建：
 
-| 层 | 技术 |
-|----|------|
-| 桌面框架 | [Tauri 2](https://tauri.app/) |
-| 前端 | React 18 · TypeScript · Tailwind CSS v3 |
-| 状态管理 | Zustand |
-| 后端 | Rust + Tokio + Rayon |
-| 压缩库 | oxipng · imagequant · mozjpeg · libwebp · ravif · gifski · dssim · image-rs |
+```powershell
+cargo build --manifest-path crates/Cargo.toml --release -p ppgoose-cli --locked
+```
+
+桌面安装包输出到 `src-tauri/target/release/bundle/`。`core.yml` 在 Windows/macOS/Linux 测试核心并构建 CLI，另外在 Windows 检查前端、桌面测试及 EXE 构建。构建检查不能代替实际设备上的完整体验验证。
+
+图标源文件为 [goose.svg](src/assets/goose.svg)，应用内复用同一文件；桌面 PNG/ICO/ICNS 使用 Tauri 图标工具生成，执行 `npm run icons` 可更新。
 
 ## 路线图
 
-
-- [x] AVIF 输出支持（`ravif` 编码）
-- [x] WebP 转换为 PNG / JPEG / AVIF
-- [ ] AVIF 输入解码（需引入 dav1d 或等待成熟的纯 Rust 解码器）
-- [x] 压缩前后对比预览（左右滑块）
-- [x] 原子写入、同名保护、覆盖备份与重启后恢复
-- [x] 目标大小控制与明确授权的尺寸缩小
+- [x] AVIF 输出、静态 WebP 格式转换
+- [x] APNG 无损优化与 GIF 转换
+- [x] GIF 独立策略、切换设置后重新压缩
+- [x] 原子写入、覆盖备份与重启恢复
+- [x] 目标大小、对比预览、CSV 报告
+- [x] Windows 图片/文件夹右键入口
+- [ ] AVIF 输入解码
+- [ ] 动画 WebP
 - [ ] 浅色模式
-- [x] Windows 图片/文件夹右键入口（设置中开关，单实例加入队列）
 - [ ] macOS 快捷入口
-- [x] 压缩报告导出（CSV，实际任务配置与耗时）
 
 ## 开源协议
 

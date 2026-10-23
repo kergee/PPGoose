@@ -1,41 +1,32 @@
-import { useEffect, useRef, useState } from "react";
-import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import gooseLogo from "../assets/goose.svg";
+import { useEffect, useState } from "react";
+import { subscribeFileDrop } from "../lib/drop";
 import { tauriApi } from "../lib/tauri";
 import { useStore } from "../store/useStore";
 
 export function DropZone() {
   const addPaths = useStore((s) => s.addPaths);
   const [isDragging, setIsDragging] = useState(false);
-  const appWindow = useRef(getCurrentWebviewWindow());
-
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-
-    appWindow.current.onDragDropEvent((event) => {
-      if (event.payload.type === "over") {
-        setIsDragging(true);
-      } else if (event.payload.type === "drop") {
-        setIsDragging(false);
-        const paths = (event.payload as any).paths as string[];
-        if (paths?.length) addPaths(paths);
-      } else {
-        setIsDragging(false);
-      }
-    }).then((fn) => { unlisten = fn; });
-
-    return () => { unlisten?.(); };
-  }, [addPaths]);
+  useEffect(() => subscribeFileDrop(
+    setIsDragging,
+    (paths) => { void addPaths(paths); },
+    (error) => useStore.setState({ message: `拖放初始化失败，请使用“选择文件”：${String(error)}` }),
+  ), [addPaths]);
 
   const handlePickFiles = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const paths = await tauriApi.pickFiles();
-    if (paths.length) addPaths(paths);
+    try {
+      const paths = await tauriApi.pickFiles();
+      if (paths.length) await addPaths(paths);
+    } catch (error) { useStore.setState({ message: `选择文件失败：${String(error)}` }); }
   };
 
   const handlePickFolder = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const paths = await tauriApi.pickFolders();
-    if (paths.length) addPaths(paths);
+    try {
+      const paths = await tauriApi.pickFolders();
+      if (paths.length) await addPaths(paths);
+    } catch (error) { useStore.setState({ message: `选择文件夹失败：${String(error)}` }); }
   };
 
   return (
@@ -57,7 +48,7 @@ export function DropZone() {
           {isDragging ? "松手即可添加" : "将图片或文件夹拖到这里"}
         </p>
         <p className="text-xs text-neutral-500 mt-1">
-          支持 PNG · JPG · GIF · WebP，自动递归子文件夹
+          支持 PNG/APNG · JPG · GIF · WebP，自动递归子文件夹
         </p>
       </div>
       <div className="flex gap-2 mt-1">
@@ -81,22 +72,7 @@ export function DropZone() {
 function GooseIcon({ dragging }: { dragging: boolean }) {
   return (
     <div className={`transition-transform duration-300 ${dragging ? "scale-110" : ""}`}>
-      <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
-        {/* Simple goose silhouette */}
-        <ellipse cx="26" cy="34" rx="14" ry="10" fill={dragging ? "#22c55e" : "#2a2a2a"} />
-        <ellipse cx="26" cy="34" rx="14" ry="10" fill={dragging ? "#22c55e33" : "#1f1f1f"} />
-        <circle cx="36" cy="20" r="8" fill={dragging ? "#22c55e" : "#333"} />
-        <ellipse cx="43" cy="18" rx="5" ry="3" fill={dragging ? "#4ade80" : "#404040"} />
-        <circle cx="38" cy="18" r="1.5" fill={dragging ? "#fff" : "#aaa"} />
-        <circle cx="38.6" cy="17.5" r="0.6" fill="#000" />
-        <path
-          d="M26 24 Q28 18 36 20"
-          stroke={dragging ? "#22c55e" : "#333"}
-          strokeWidth="3"
-          strokeLinecap="round"
-          fill="none"
-        />
-      </svg>
+      <img src={gooseLogo} width="64" height="64" alt="" className={dragging ? "" : "opacity-70"} />
     </div>
   );
 }

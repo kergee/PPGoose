@@ -1,8 +1,27 @@
 use anyhow::Result;
 use image::AnimationDecoder;
 use rgb::FromSlice;
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GifStrategy {
+    Detail,
+    #[default]
+    Balanced,
+    Compact,
+}
+impl GifStrategy {
+    pub(crate) fn auto_quality(self) -> u8 {
+        match self {
+            Self::Detail => 90,
+            Self::Balanced => 80,
+            Self::Compact => 60,
+        }
+    }
+}
 
 /// Compare a lossless palette/delta candidate with the existing gifski path.
 pub fn compress(data: &[u8], quality: u8) -> Result<Vec<u8>> {
@@ -12,15 +31,8 @@ pub fn compress(data: &[u8], quality: u8) -> Result<Vec<u8>> {
         anyhow::bail!("GIF has no frames");
     }
     let delta = lossless_delta(data, &frames)?;
-    let encoded = encode_gifski(data, quality, &frames).map(|candidate| {
-        // gifski may infer the last delay or merge equal frames. Preserve the
-        // source timeline when that changes the original animation contract.
-        if same_timeline(data, &candidate).unwrap_or(false) {
-            candidate
-        } else {
-            data.to_vec()
-        }
-    });
+    let encoded = encode_gifski(data, quality, &frames)
+        .map(|candidate| restore_timeline(data, &candidate).unwrap_or_else(|_| data.to_vec()));
     match (delta, encoded) {
         (Some(delta), Ok(encoded)) => Ok(if delta.len() < encoded.len() {
             delta
@@ -30,6 +42,43 @@ pub fn compress(data: &[u8], quality: u8) -> Result<Vec<u8>> {
         (Some(delta), Err(_)) => Ok(delta),
         (None, encoded) => encoded,
     }
+}
+
+// gifski estimates the final frame duration. Restore source delays by remuxing
+// indexed frames, without decoding/re-encoding pixels or another lossy pass.
+fn restore_timeline(source: &[u8], candidate: &[u8]) -> Result<Vec<u8>> {
+    if same_timeline(source, candidate)? {
+        return Ok(candidate.to_vec());
+    }
+    let mut src = gif::DecodeOptions::new().read_info(std::io::Cursor::new(source))?;
+    let mut dst = gif::DecodeOptions::new().read_info(std::io::Cursor::new(candidate))?;
+    anyhow::ensure!(
+        (src.width(), src.height(), src.repeat()) == (dst.width(), dst.height(), dst.repeat()),
+        "GIF candidate geometry or repeat changed"
+    );
+    let palette = dst.global_palette().unwrap_or(&[]).to_vec();
+    let mut output = Vec::new();
+    {
+        let mut enc = gif::Encoder::new(&mut output, dst.width(), dst.height(), &palette)?;
+        enc.set_repeat(src.repeat())?;
+        while let Some(original) = src.read_next_frame()? {
+            let frame = dst
+                .read_next_frame()?
+                .ok_or_else(|| anyhow::anyhow!("GIF candidate merged source frames"))?;
+            let mut frame = frame.clone();
+            frame.delay = original.delay;
+            enc.write_frame(&frame)?;
+        }
+        anyhow::ensure!(
+            dst.read_next_frame()?.is_none(),
+            "GIF candidate added frames"
+        );
+    }
+    anyhow::ensure!(
+        same_timeline(source, &output)?,
+        "GIF timeline repair failed"
+    );
+    Ok(output)
 }
 
 fn same_timeline(source: &[u8], candidate: &[u8]) -> Result<bool> {
@@ -251,6 +300,42 @@ mod tests {
             .unwrap();
         }
         src
+    }
+
+    #[test]
+    fn timing_repair_preserves_encoded_pixels_and_source_delays() {
+        let source = two_frame_gif(image::codecs::gif::Repeat::Finite(3));
+        let mut reader = gif::DecodeOptions::new()
+            .read_info(std::io::Cursor::new(&source))
+            .unwrap();
+        let mut candidate = Vec::new();
+        {
+            let palette = reader.global_palette().unwrap_or(&[]).to_vec();
+            let mut enc =
+                gif::Encoder::new(&mut candidate, reader.width(), reader.height(), &palette)
+                    .unwrap();
+            enc.set_repeat(reader.repeat()).unwrap();
+            while let Some(frame) = reader.read_next_frame().unwrap() {
+                let mut frame = frame.clone();
+                frame.delay = 7;
+                enc.write_frame(&frame).unwrap();
+            }
+        }
+        assert!(!same_timeline(&source, &candidate).unwrap());
+        let restored = restore_timeline(&source, &candidate).unwrap();
+        assert!(same_timeline(&source, &restored).unwrap());
+        let decode = |bytes: &[u8]| {
+            image::codecs::gif::GifDecoder::new(std::io::Cursor::new(bytes))
+                .unwrap()
+                .into_frames()
+                .collect_frames()
+                .unwrap()
+        };
+        for (a, b) in decode(&candidate).iter().zip(decode(&restored).iter()) {
+            assert_eq!(a.buffer(), b.buffer());
+        }
+        let wrong_repeat = two_frame_gif(image::codecs::gif::Repeat::Infinite);
+        assert!(restore_timeline(&source, &wrong_repeat).is_err());
     }
 
     #[test]

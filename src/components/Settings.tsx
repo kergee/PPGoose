@@ -211,10 +211,30 @@ export function Settings() {
               />
             </div>
 
+            <div className="pt-3 border-t border-surface-3">
+              <label className="flex items-center gap-2 text-xs text-neutral-300">
+                <input type="checkbox" checked={options.convertApngToGif ?? false}
+                  onChange={(e) => updateOptions({ convertApngToGif: e.target.checked })}
+                  className="accent-goose-500" />
+                APNG 动画转 GIF 并压缩
+              </label>
+              <p className="text-xs text-neutral-500 mt-2">适用于 .apng 和动画 .png；保留原文件。GIF 最多 256 色、半透明转二值透明，时间轴按 10 毫秒取整，体积可能增大。关闭时无损优化 APNG。</p>
+            </div>
+            <div className="pt-3 border-t border-surface-3">
+              <label className="block text-xs text-neutral-400 mb-2" htmlFor="gif-strategy">GIF / APNG 转 GIF 压缩策略</label>
+              <select id="gif-strategy" value={options.gifStrategy ?? "balanced"}
+                onChange={(e) => updateOptions({ gifStrategy: e.target.value as "detail" | "balanced" | "compact" })}
+                className="w-full bg-surface-1 border border-surface-3 rounded-lg px-3 py-1.5 text-xs text-neutral-200">
+                <option value="detail">细节优先（自动质量 90）</option>
+                <option value="balanced">均衡（自动质量 80）</option>
+                <option value="compact">体积优先（自动质量 60）</option>
+              </select>
+              <p className="text-xs text-neutral-500 mt-2">对 GIF 和 APNG 转 GIF 生效；手动质量优先，目标大小模式会继续搜索。不同素材的结果可能相同。</p>
+            </div>
             {/* WebP conversion */}
             <div className="pt-3 border-t border-surface-3">
               <label className="block text-xs text-neutral-400 mb-2">
-                WebP 转换目标格式
+                静态 WebP 转换目标格式
               </label>
               <div className="flex flex-col gap-1.5">
                 {[
@@ -236,7 +256,7 @@ export function Settings() {
                 ))}
               </div>
               <p className="text-xs text-neutral-600 mt-2">
-                仅对 .webp 文件生效，其他格式不受影响
+                仅对静态 .webp 生效，不影响 GIF 或 APNG。APNG 转 GIF 请使用上方开关和 GIF 策略。
               </p>
             </div>
             </fieldset>

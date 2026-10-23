@@ -1,6 +1,7 @@
 mod api;
 pub use api::{compress_bytes, EncodedImage, EncodingOptions};
 
+mod apng;
 pub mod avif;
 pub(crate) mod file_io;
 pub mod gif;
@@ -55,7 +56,7 @@ pub enum ImageFormat {
 impl ImageFormat {
     pub fn from_path(path: &Path) -> Option<Self> {
         match path.extension()?.to_str()?.to_lowercase().as_str() {
-            "png" => Some(Self::Png),
+            "png" | "apng" => Some(Self::Png),
             "jpg" | "jpeg" => Some(Self::Jpeg),
             "gif" => Some(Self::Gif),
             "webp" => Some(Self::WebP),
@@ -119,6 +120,8 @@ pub struct CompressOptions {
     pub suffix: Option<String>,
     /// If set, WebP files are converted to this format instead of compressed
     pub convert_webp_to: Option<ConvertTarget>,
+    pub convert_apng_to_gif: bool,
+    pub gif_strategy: crate::gif::GifStrategy,
     /// 极致模式: perceptual-quality-guided search for the smallest acceptable
     /// quality (JPEG/WebP outputs, only when quality is auto). Slower.
     #[serde(default)]
@@ -151,6 +154,8 @@ impl Default for CompressOptions {
             custom_dir: None,
             suffix: None,
             convert_webp_to: None,
+            convert_apng_to_gif: false,
+            gif_strategy: gif::GifStrategy::Balanced,
             smart_quality: false,
             png_strategy: png::PngStrategy::Detail,
             jpeg_strategy: jpeg::JpegStrategy::Balanced,
@@ -239,6 +244,17 @@ fn encode_validated(
     validate_format(original, source)?;
     if *source == ImageFormat::WebP && webp::is_animated(original) {
         anyhow::bail!("暂不支持动画 WebP，已跳过以避免丢失动画帧");
+    }
+    if *source == ImageFormat::Png && opts.convert_apng_to_gif && apng::is_animated(original)? {
+        let bytes = apng::to_gif(original)?;
+        let gif_opts = CompressOptions {
+            convert_apng_to_gif: false,
+            ..opts.clone()
+        };
+        let mut result = encode_validated(&bytes, &ImageFormat::Gif, &gif_opts)?;
+        result.original_size = original.len() as u64;
+        result.kept_original = false;
+        return Ok(result);
     }
     let output_format = match (source, &opts.convert_webp_to) {
         (ImageFormat::WebP, Some(ConvertTarget::Png)) => ImageFormat::Png,

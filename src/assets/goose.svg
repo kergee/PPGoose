@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#16A37C"/><stop offset="1" stop-color="#065B50"/>
+    </linearGradient>
+    <linearGradient id="feather" x1="0" y1="0" x2="0.7" y2="1">
+      <stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#DDF5EC"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="992" height="992" rx="224" fill="url(#bg)"/>
+  <path d="M95 310C180 133 395 76 600 105" fill="none" stroke="#73DFC1" stroke-width="3" opacity=".25"/>
+  <ellipse cx="468" cy="829" rx="228" ry="30" fill="#003F37" opacity=".25"/>
+  <path d="M249 618C208 603 173 565 169 518C213 546 252 545 294 526C335 507 366 497 397 498C421 463 435 421 436 381L438 297C440 215 494 164 560 164C635 164 691 215 691 280C691 341 652 376 595 380L578 476C571 522 607 560 628 609C671 711 592 803 479 817C356 833 251 786 238 705C232 670 239 639 249 618Z" fill="url(#feather)"/>
+  <path d="M679 262L803 286C814 288 814 301 802 305L680 334C692 310 695 283 679 262Z" fill="#FFB84D"/>
+  <path d="M691 303L786 292" stroke="#E49032" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="614" cy="258" r="18" fill="#073F39"/>
+  <circle cx="620" cy="252" r="5" fill="#FFFFFF"/>
+  <path d="M314 595C367 558 453 573 501 625C470 683 392 715 333 687C296 669 287 623 314 595Z" fill="#A8DDCD"/>
+  <path d="M337 622C372 605 420 608 454 630M347 650C373 640 398 640 421 645" fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" opacity=".9"/>
+</svg>

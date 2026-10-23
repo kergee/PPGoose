@@ -44,7 +44,9 @@ pub fn process(
         });
     }
     let quality_ceiling = if opts.quality == 0 { 100 } else { opts.quality };
-    let normal_ceiling = if *target == ImageFormat::Jpeg {
+    let normal_ceiling = if *target == ImageFormat::Gif {
+        opts.gif_strategy.auto_quality()
+    } else if *target == ImageFormat::Jpeg {
         opts.jpeg_strategy.auto_quality()
     } else if *target == ImageFormat::Png && opts.png_strategy == png::PngStrategy::Detail {
         98
@@ -177,7 +179,13 @@ fn encode(
     lossless_webp: bool,
     ordinary: bool,
 ) -> Result<Vec<u8>> {
-    let q = if quality == 0 { 80 } else { quality };
+    let q = if quality == 0 && *target == ImageFormat::Gif {
+        opts.gif_strategy.auto_quality()
+    } else if quality == 0 {
+        80
+    } else {
+        quality
+    };
     let smart = ordinary && opts.smart_quality && opts.quality == 0;
     match target {
         ImageFormat::Png if *source != ImageFormat::Png => png::convert_lossless(data),

@@ -103,7 +103,7 @@ mod registry {
     use winreg::RegKey;
     const VERB: &str = "PPGoose.AddImages";
     fn keys() -> Vec<String> {
-        [".png", ".jpg", ".jpeg", ".gif", ".webp"]
+        [".apng", ".png", ".jpg", ".jpeg", ".gif", ".webp"]
             .iter()
             .map(|ext| format!("Software\\Classes\\SystemFileAssociations\\{ext}\\shell\\{VERB}"))
             .chain(std::iter::once(format!(

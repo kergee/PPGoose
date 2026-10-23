@@ -1,6 +1,6 @@
 [package]
 name = "ppgoose-core"
-version = "0.2.0"
+version = "0.2.1"
 description = "Local image compression engine shared by PPGoose and CMS integrations"
 edition = "2021"
 rust-version = "1.89"

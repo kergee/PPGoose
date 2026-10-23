@@ -1,11 +1,14 @@
 {
   "name": "ppgoose",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "icons": "node scripts/update-icons.mjs",
     "build": "tsc && vite build",
     "test:csv": "node scripts/test-csv.mjs",
+    "test:recompression": "node scripts/test-recompression.mjs",
+    "test:import": "node scripts/test-file-import.mjs",
     "preview": "vite preview",
     "tauri": "tauri"
   },

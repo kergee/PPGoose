@@ -1,5 +1,5 @@
 PPGoose 独立压缩核心 / CMS 接入
-日期：2026-10-14；crate 版本：0.2.0；JSON 协议版本：1
+日期：2026-10-14；crate 版本：0.2.1；JSON 协议版本：1
 
 一、交付结构
 crates/ppgoose-core：独立 Rust 库，包含压缩策略、字节接口与文件事务/备份恢复。
@@ -142,3 +142,12 @@ CLI 没有认证服务或服务器根目录沙箱，也没有把不受信任图�
 https://github.com/mozilla/mozjpeg/blob/v4.1.1/jcparam.c
 https://docs.rs/mozjpeg/0.10.13/mozjpeg/
 https://docs.rs/webp/0.3.1/webp/struct.WebPConfig.html
+
+APNG 补充（2026-10-23）：
+输入支持 .apng 及动画 .png；内存接口按 PNG 内容识别。
+EncodingOptions / CompressOptions / JSON options 新增 convertApngToGif（默认 false）。
+false：APNG 无损优化；true：完整合成动画帧后转 GIF，继续 GIF 压缩及目标大小/动画缩尺寸流程。
+输出格式为 gif，来源文件保留；请使用返回的实际格式。GIF 色彩及二值透明限制使转换有损，体积不保证减小。
+时间轴累计取整为 10 ms，每帧至少 10 ms；大量极短帧仍可能变慢。不支持的循环/尺寸/延时范围会失败。
+
+GIF 策略补充：gifStrategy 可为 detail/balanced/compact，对应自动编码质量 90/80/60；quality 非 0 时以手动值为准。PNG/JPEG 策略不影响 GIF。
