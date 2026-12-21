@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+mod repack;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum GifStrategy {
@@ -33,15 +35,22 @@ pub fn compress(data: &[u8], quality: u8) -> Result<Vec<u8>> {
     let delta = lossless_delta(data, &frames)?;
     let encoded = encode_gifski(data, quality, &frames)
         .map(|candidate| restore_timeline(data, &candidate).unwrap_or_else(|_| data.to_vec()));
-    match (delta, encoded) {
-        (Some(delta), Ok(encoded)) => Ok(if delta.len() < encoded.len() {
-            delta
-        } else {
-            encoded
-        }),
-        (Some(delta), Err(_)) => Ok(delta),
-        (None, encoded) => encoded,
-    }
+    let encoded = match (delta, encoded) {
+        (Some(delta), Ok(encoded)) if delta.len() < encoded.len() => delta,
+        (Some(delta), Err(_)) => delta,
+        (_, encoded) => encoded?,
+    };
+    drop(frames);
+    let best = if encoded.len() < data.len() {
+        &encoded[..]
+    } else {
+        data
+    };
+    Ok(match repack::optimize(best, quality) {
+        Ok(smaller) if smaller.len() < best.len() => smaller,
+        _ if encoded.len() < data.len() => encoded,
+        _ => data.to_vec(),
+    })
 }
 
 // gifski estimates the final frame duration. Restore source delays by remuxing
