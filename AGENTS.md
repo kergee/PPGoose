@@ -4,7 +4,7 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Project
 
-PPGoose is a cross-platform desktop image compressor (Tauri 2 + React/TypeScript frontend + Rust backend). All compression runs locally. Input formats: PNG, JPG, GIF, WebP. AVIF is output-only (WebP → AVIF conversion via ravif) because no portable AVIF decoder is available — image's `avif-native` feature needs system dav1d. UI text is in Chinese.
+PPGoose is a cross-platform desktop image compressor (Tauri 2 + React/TypeScript frontend + Rust backend). All compression runs locally. Input formats: PNG/APNG, JPEG, GIF and static WebP. AVIF is output-only (WebP → AVIF conversion via ravif) because no portable AVIF decoder is available — image's `avif-native` feature needs system dav1d. UI text is in Chinese.
 
 ## Commands
 
@@ -29,7 +29,7 @@ No linters are configured. Building requires a C compiler (mozjpeg and libwebp c
 
 The app is split across an IPC boundary. Data shapes must stay in sync on both sides — Rust structs use `#[serde(rename_all = "camelCase")]`, so the TypeScript types are camelCase:
 
-- **Rust commands**: `src-tauri/src/lib.rs` defines all Tauri commands (`scan_paths`, `compress_file`, `compress_batch`, `pick_files`, `pick_folder`, `pick_folders`, `list_history`, `restore_file`, `get_data_directory`, `get_preview`) and registers them in `run()`.
+- **Rust commands**: `src-tauri/src/lib.rs` registers desktop commands, including `export_csv`, the shell commands from `shell.rs`, and the file operations (`scan_paths`, `compress_file`, `compress_batch`, `pick_files`, `pick_folder`, `pick_folders`, `list_history`, `restore_file`, `get_data_directory`, `get_preview`) in `run()`.
 - **TS bindings**: `src/lib/tauri.ts` wraps each command with `invoke()`; `src/types/index.ts` mirrors the Rust types (`CompressOptions`, `CompressResult`, `ProgressEvent`). Adding a command or changing an option requires touching lib.rs, tauri.ts, and types/index.ts together.
 - **State**: `src/store/useStore.ts` (Zustand) holds the file list, options, and compression flow. Components in `src/components/` are thin views over this store.
 
@@ -41,13 +41,13 @@ The app is split across an IPC boundary. Data shapes must stay in sync on both s
 
 ### Compression engine (`crates/ppgoose-core/src/`)
 
-`lib.rs` is the dispatcher (the desktop `src-tauri/src/compress/mod.rs` only re-exports `ppgoose_core`): it detects format by extension, resolves conversion targets (WebP → PNG/JPEG/AVIF), calls the per-format module, uses `target.rs` for target-size/resize processing, and resolves the output path (overwrite / `compressed/` subfolder / custom dir, with optional filename suffix). Key invariants live here:
+`lib.rs` is the dispatcher (the desktop `src-tauri/src/compress/mod.rs` only re-exports `ppgoose_core`): it detects format by extension, resolves conversion targets (WebP → PNG/JPEG/AVIF and APNG → GIF), calls the per-format module, uses `target.rs` for target-size/resize processing, and resolves the output path (overwrite / `compressed/` subfolder / custom dir, with optional filename suffix). Key invariants live here:
 
-- `quality: 0` means auto; JPEG Compact maps to 67, other non-PNG policies to 80, PNG uses the selected strategy's bounds. `jpegStrategy` is mirrored in TypeScript; Balanced retains prior defaults, Detail/Compact use 4:4:4 and upstream table 3.
+- `quality: 0` means auto; GIF Detail/Balanced/Compact map to 90/80/60 and JPEG Compact to 67. PNG uses the selected strategy's bounds. Other defaults use 80. `jpegStrategy` is mirrored in TypeScript; Balanced retains prior defaults, Detail/Compact use 4:4:4 and upstream table 3.
 - Never inflate: if the compressed result is larger than the original *and the format is unchanged and dimensions were not explicitly reduced*, the original bytes are written instead.
 - `file_io.rs` stages, syncs and commits atomically. Only explicit source overwrite may replace a file; other collisions use numbered no-clobber outputs.
 - `storage.rs` locks across instances, saves verified original backups and a Prepared journal before overwrite, then records Done. Restore verifies original backup and current output hashes. Tauri manages one Store under app_data_dir. Rust 1.89+ is required for File::lock.
-- `target.rs` enforces targetSizeKb × 1024, qualityFloor/manual upper bounds and maxEdge. Automatic resize requires allowResize. Each candidate uses original pixels; PNG Lossless/APNG refuse resize, and lossless WebP retains lossless encoding. Failure writes nothing.
+- `target.rs` enforces targetSizeKb × 1024, qualityFloor/manual upper bounds and maxEdge. Automatic resize requires allowResize. Each candidate uses original pixels; Lossless PNG and APNG kept as PNG refuse resize, and lossless WebP retains lossless encoding. Failure writes nothing.
 - Preview uses immutable, hash-checked registered cache files; Tauri asset scope is initially empty and only those cache files are allowed. GIF/APNG previews are static first frames.
 - Shared decode paths go through `decode_oriented`/`decode_with_meta` in core `lib.rs`, which apply EXIF orientation (the metadata itself is dropped on re-encode, so pixels must be rotated) and extract the ICC profile.
 - Smart quality (`smartQuality`, 极致模式): `smart.rs` binary-searches encoder quality for the smallest output with DSSIM ≤ 0.0015 vs the source. Applies to JPEG/WebP outputs only when quality is 0 (auto), never to lossless WebP sources.
@@ -55,9 +55,9 @@ The app is split across an IPC boundary. Data shapes must stay in sync on both s
 - One file per format in core `src/` (`png.rs`, `jpeg.rs`, `gif.rs`, `webp.rs`, `avif.rs`), each exposing `compress(data, quality) -> Result<Vec<u8>>`; PNG and JPEG additionally expose `compress_with_strategy`. Per-format quality behavior:
   - JPEG: mozjpeg progressive mode, grayscale sources stay single-channel, quality ≥ 90 disables chroma subsampling (4:4:4), ICC profile carried over via APP2 markers.
   - WebP: lossless sources (VP8L chunk) are re-encoded losslessly, never silently degraded.
-  - GIF: compare gifski with an independent lossless delta candidate for opaque animations with at most 256 colours. Delta encoding uses changed rectangles, shared palettes and compact local palettes. Validate dimensions, frame delays/count and loop metadata before selecting a gifski result. The writer runs on a separate thread; GIF loop count is read with the `gif` crate.
+  - GIF: compare gifski with an independent lossless delta candidate for opaque animations with at most 256 colours. Delta encoding uses changed rectangles, shared palettes and compact local palettes. Validate dimensions, frame delays/count and loop metadata before selecting a gifski result. The writer runs on a separate thread; GIF loop count is read with the `gif` crate. `gif/repack.rs` tries per-frame LZW resets, palette trimming and pixel reuse on the smaller candidate. Pixel reuse at quality 77 or above requires exact colour matches.
 
-Supported input extensions are hardcoded in two places: `SUPPORTED_EXTS` in `lib.rs` and `ImageFormat::from_path` in `crates/ppgoose-core/src/lib.rs` — update both when adding a format.
+For new input extensions, update `SUPPORTED_EXTS` in `src-tauri/src/lib.rs`, `ImageFormat::from_path` in `crates/ppgoose-core/src/lib.rs` and the Windows associations in `src-tauri/src/shell.rs`.
 
 ### Build notes
 

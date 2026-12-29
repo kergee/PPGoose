@@ -1,5 +1,5 @@
 PPGoose 独立压缩核心 / CMS 接入
-日期：2026-10-14；crate 版本：0.2.1；JSON 协议版本：1
+初版 2026-10-14，修订 2026-12-29。crate 版本 0.2.1，JSON 协议版本 1。
 
 一、交付结构
 crates/ppgoose-core：独立 Rust 库，包含压缩策略、字节接口与文件事务/备份恢复。
@@ -15,9 +15,8 @@ CLI 是子进程接口，不提供 HTTP 服务、Java JNI 或稳定 C ABI；Rust
 cargo test --manifest-path crates/Cargo.toml --locked
 cargo build --manifest-path crates/Cargo.toml --release -p ppgoose-cli --locked
 
-默认独立产物：crates/target/release/ppgoose-cli.exe（Linux/macOS 无 .exe）。
-本轮本机为复用编译缓存增加了 --target-dir src-tauri/target，产物因此在：
-src-tauri/target/release/ppgoose-cli.exe
+默认独立产物为 crates/target/release/ppgoose-cli.exe（Linux/macOS 无 .exe）。
+若设置了 CARGO_TARGET_DIR 或 --target-dir，请按实际构建目录调整下文路径。
 
 桌面检查：cargo check --manifest-path src-tauri/Cargo.toml --locked
 前端检查：npm run build
@@ -37,7 +36,7 @@ let result = compress_bytes(&uploaded_bytes, &options)?;
 // result.bytes 为实际输出；result.output_format.ext() 决定扩展名。
 // width/height、resized、kept_original、target_size、原始/压缩字节数均可读取。
 
-输入格式按内容识别，不依赖文件名。支持 PNG/JPEG/GIF/静态 WebP；AVIF 仅输出。
+输入格式按内容识别，不依赖文件名。支持 PNG/APNG、JPEG、GIF、静态 WebP。AVIF 仅输出。
 内存接口不会创建文件、备份、日志或目录，CMS 可以使用自己的对象存储/事务。
 文件接口：compress_file(input: &Path, options: &CompressOptions, store: &storage::Store)。
 Store::new(persistent_path) 支持 records()、restore(record_id) 与 preview(record_id)。
@@ -91,7 +90,7 @@ quality：0 自动，1–100 手动；qualityFloor 默认 40，仅作为目标�
 pngStrategy：detail（默认）、balanced、lossless。
   detail 自动 55–98；balanced 自动 55–80；手动保留原量化范围规则。
   PNG 保留 ICC/gAMA/cHRM/sRGB；缩放中间图也保留这些色彩信息和 16-bit 精度。
-  APNG 和 16-bit PNG 常规压缩走无损优化；APNG、像素无损策略拒绝缩小。
+  APNG 和 16-bit PNG 常规压缩走无损优化。未转 GIF 的 APNG、像素无损 PNG 拒绝缩小。
 jpegStrategy：balanced（默认）、detail、compact。
   balanced 保持原自动 80，手动 >=90 使用 4:4:4。
   detail 自动 80，所有质量使用 4:4:4 和上游 mozjpeg 第 3 号 N. Robidoux 表。
@@ -103,9 +102,16 @@ smartQuality：默认 false，自动 JPEG/有损 WebP 按 DSSIM 搜索。
   与 targetSizeKb 互斥；不用于无损 WebP、PNG 或 GIF。
 WebP：无损源保持无损；启用 exact 保留全透明像素下的 RGB；静态输出携带源 ICC。
   编码失败返回错误，不使用易 panic 的简化编码入口；RIFF 长度要与内容匹配。
-  动画 WebP 拒绝处理，避免扁平化；没有引入报告中的 GIF→WebP 帧延时改变。
-GIF：继续使用现有独立差帧无损候选与 gifski 候选；保护帧数、逐帧延迟和循环。
-  本次未移植 gifsicle 有损 LZW，也未复制旧备份缓存/取消处理的可靠性问题。
+  动画 WebP 拒绝处理，避免丢失动画帧。
+convertApngToGif（默认 false）适用于 .apng 和动画 .png，静态 PNG 不受影响。
+  启用后合成动画帧，再按 GIF 策略处理，支持目标大小和缩尺寸。文件接口另存 GIF，保留来源。
+  GIF 每帧最多 256 色，只支持二值透明。时间轴累计取整到 10 ms，每帧至少 10 ms。
+  转换可能增加体积或改变播放速度。超出 GIF 尺寸、延时或循环范围时会失败。
+gifStrategy：detail、balanced（默认）、compact 分别对应自动质量 90、80、60。
+  适用于 GIF 和 APNG 转 GIF。手动质量优先，目标模式可进一步搜索质量。
+  先比较差帧与 gifski 等候选，再逐帧尝试调色板精简、LZW 编码和前帧像素复用。
+  实际编码质量达到 77 时仅复用同色像素，低于 77 时每个 RGB 通道容差最多 8 级。
+  自动体积优先档在质量 60 时容差为 5 级。容差只描述复用步骤，整个编码仍可能有损。
 AVIF：没有便携解码器；携带 ICC 的源拒绝转 AVIF，因为当前 ravif 接口不能保留/转换该 profile。
   可以先由 CMS 做明确色彩转换，或选 PNG/JPEG；无 profile 的现有 AVIF 输出仍支持。
 
@@ -122,7 +128,7 @@ subfolder/custom 同名时自动编号，不替换已有文件；只有显式源
 suffix 可选，禁止路径分隔符、控制字符和无效文件名字符。
 
 六、CMS 进程示例
-python examples/cms_compress.py .\src-tauri\target\release\ppgoose-cli.exe `
+python examples/cms_compress.py .\crates\target\release\ppgoose-cli.exe `
   'D:\cms\uploads\示例.png' 'D:\cms\ppgoose-state' `
   --output-directory 'D:\cms\compressed' --target-size-kb 200 --max-edge 1600 --allow-resize
 
@@ -133,21 +139,17 @@ CLI 没有认证服务或服务器根目录沙箱，也没有把不受信任图�
 超时杀进程不等于自动撤销已提交文件；保留 dataDirectory 中的 Prepared/Done 记录并核对后处理。
 内存库的总内存/运行时间不作硬保证；对不受信任上传优先使用受资源约束的子进程。
 
-七、证据范围
-单元/接口/跨进程测试与本机 release CLI 检查证明当前实现；不等于 CMS 生产部署验收。
-历史 8 图比较不自动变成本轮安装包结论；本轮独立回归另记，不评判同等画质胜负。
-广色域显示、完整安装包/真实桌面交互、Linux/macOS CLI 运行和 CMS 服务账户尚需对应环境验收。
+七、验证压缩与跨进程恢复
+先在样图目录放入至少一张长边超过 32 像素的 JPEG。脚本只读取该目录第一层的受支持图片。
+工作目录必须尚未创建，报告请指定新文件。使用普通 Python 3 运行，保留断言检查。
+
+python scripts/verify_core.py --executable .\crates\target\release\ppgoose-cli.exe `
+  --samples 'D:\cms\样图' --work-directory 'D:\cms\验证-01' --report 'D:\cms\验证-01.json'
+
+脚本检查另存结果、原图哈希、JPEG 三档策略，以及在工作目录副本上覆盖、恢复和重查历史。
+报告含本机文件路径，分享前请检查。广色域显示、安装包、跨平台与生产 CMS 需要分别验收。
 
 公开参数来源：
 https://github.com/mozilla/mozjpeg/blob/v4.1.1/jcparam.c
 https://docs.rs/mozjpeg/0.10.13/mozjpeg/
 https://docs.rs/webp/0.3.1/webp/struct.WebPConfig.html
-
-APNG 补充（2026-10-23）：
-输入支持 .apng 及动画 .png；内存接口按 PNG 内容识别。
-EncodingOptions / CompressOptions / JSON options 新增 convertApngToGif（默认 false）。
-false：APNG 无损优化；true：完整合成动画帧后转 GIF，继续 GIF 压缩及目标大小/动画缩尺寸流程。
-输出格式为 gif，来源文件保留；请使用返回的实际格式。GIF 色彩及二值透明限制使转换有损，体积不保证减小。
-时间轴累计取整为 10 ms，每帧至少 10 ms；大量极短帧仍可能变慢。不支持的循环/尺寸/延时范围会失败。
-
-GIF 策略补充：gifStrategy 可为 detail/balanced/compact，对应自动编码质量 90/80/60；quality 非 0 时以手动值为准。PNG/JPEG 策略不影响 GIF。

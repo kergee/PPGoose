@@ -6,12 +6,12 @@
 
 **当前源码版本：0.2.1。** 支持 PNG/APNG、JPEG、GIF 和静态 WebP，提供压缩、格式转换、目标大小与备份恢复。实际收益取决于图片内容；已足够小的同格式文件可能保留原字节。
 
-[版本更新](docs/更新记录-0.2.1.txt) · [CMS 独立核心](docs/CMS-独立压缩核心.txt) · [正式发布](https://github.com/kergee/PPGoose/releases) · [Actions 构建](https://github.com/kergee/PPGoose/actions/workflows/core.yml)
+[使用说明](docs/使用说明-0.2.1.txt) · [版本更新](docs/更新记录-0.2.1.txt) · [CMS 独立核心](docs/CMS-独立压缩核心.txt) · [正式发布](https://github.com/kergee/PPGoose/releases) · [Actions 构建](https://github.com/kergee/PPGoose/actions/workflows/core.yml)
 
 ## 下载与运行
 
 - 正式安装包在 **Releases**；请核对版本号，历史版本不包含后续源码功能。
-- 当前源码的验证版在 **Actions → 成功的运行 → Artifacts**。Windows 下载 `ppgoose-windows-desktop`，解压运行 `ppgoose.exe`；其他三个产物是独立压缩 CLI。
+- 在 **Actions → 成功的运行 → Artifacts** 查找对应提交的验证版。Windows 下载 `ppgoose-windows-desktop`，解压运行 `ppgoose.exe`。其他三个产物是独立压缩 CLI。若产物已过期，可按下文从源码构建。
 - Actions 构建成功不等于已经发布 Release。版本标签触发安装包工作流，先生成发布草稿。
 - 更新前完全退出旧程序。PPGoose 使用单实例，旧进程仍运行时，打开新 EXE 可能仍显示旧界面。0.2.1 的界面和文件筛选器均支持 APNG。
 
@@ -85,7 +85,7 @@ GIF 每帧最多 256 色，只支持二值透明度。APNG 半透明按 alpha 12
 
 1 KB 按 1024 字节计算。默认保持尺寸，只有显式最长边或允许自动缩小才调整；无损 PNG 和未转换的 APNG 不缩小。WebP 转 PNG 不缩尺寸时保留解码像素，JPEG 使用白底合成透明区域。
 
-Windows 数据目录通常为 `%APPDATA%\com.ppgoose.app`，以“备份与恢复”中显示的路径为准。`history.json` 保存恢复记录，`backups/` 保存覆盖前原图，`previews/` 保存对比缓存。恢复后备份继续保留。压缩设置和队列当前只保存在本次会话中。
+Windows 数据目录通常为 `%APPDATA%\com.ppgoose.app`，以“备份与恢复”中显示的路径为准。请在退出程序后一起备份 `history.json` 和 `backups/`。历史记录包含实际文件路径，换电脑或盘符后请先核对路径。`previews/` 是对比缓存。恢复后备份继续保留。压缩设置和队列当前只保存在本次会话中。
 
 ## 独立核心 / CMS
 
@@ -120,7 +120,9 @@ npm run tauri build
 cargo build --manifest-path crates/Cargo.toml --release -p ppgoose-cli --locked
 ```
 
-桌面安装包输出到 `src-tauri/target/release/bundle/`。`core.yml` 在 Windows/macOS/Linux 测试核心并构建 CLI，另外在 Windows 检查前端、桌面测试及 EXE 构建。构建检查不能代替实际设备上的完整体验验证。
+在 Windows 上，只构建桌面 EXE 可运行 `npm run tauri build -- --no-bundle`，生成 `src-tauri/target/release/ppgoose.exe`。独立 CLI 默认生成在 `crates/target/release/ppgoose-cli.exe`。完整安装包输出到 `src-tauri/target/release/bundle/`。
+
+`core.yml` 在 Windows/macOS/Linux 测试核心并构建 CLI，另外在 Windows 检查前端、桌面测试及 EXE 构建。构建检查不能代替实际设备上的完整体验验证。
 
 图标源文件为 [goose.svg](src/assets/goose.svg)，应用内复用同一文件；桌面 PNG/ICO/ICNS 使用 Tauri 图标工具生成，执行 `npm run icons` 可更新。
 
